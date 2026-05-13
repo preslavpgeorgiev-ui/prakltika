@@ -53,3 +53,150 @@ public class Recipe
     [ForeignKey("CategoryId")]
     public Category? Category { get; set; }
 }
+
+
+using System.ComponentModel.DataAnnotations;
+
+public class Category
+{
+    public int Id { get; set; }
+
+    [Required(ErrorMessage = "Името е задължително")]
+    [Display(Name = "Име на категорията")]
+    public string Name { get; set; }
+
+    [Display(Name = "Описание")]
+    public string? Description { get; set; }
+
+    public ICollection<Recipe>? Recipes { get; set; }
+}
+
+using Microsoft.EntityFrameworkCore;
+
+public class ApplicationDbContext : DbContext
+{
+    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
+        : base(options) { }
+
+    public DbSet<Recipe> Recipes { get; set; }
+    public DbSet<Category> Categories { get; set; }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        // Seed начални категории
+        modelBuilder.Entity<Category>().HasData(
+            new Category { Id = 1, Name = "Закуска", Description = "Рецепти за закуска" },
+            new Category { Id = 2, Name = "Обяд", Description = "Рецепти за обяд" },
+            new Category { Id = 3, Name = "Вечеря", Description = "Рецепти за вечеря" },
+            new Category { Id = 4, Name = "Десерт", Description = "Сладки изкушения" },
+            new Category { Id = 5, Name = "Салати", Description = "Свежи салати" },
+            new Category { Id = 6, Name = "Напитки", Description = "Освежаващи напитки" },
+            new Category { Id = 7, Name = "Предястия", Description = "Апетитни предястия" },
+            new Category { Id = 8, Name = "Здравословни", Description = "Здравословни рецепти" }
+        );
+    }
+}
+
+public class CreateModel : PageModel
+{
+    private readonly ApplicationDbContext _context;
+    private readonly IWebHostEnvironment _environment;
+
+    public CreateModel(ApplicationDbContext context, IWebHostEnvironment environment)
+    {
+        _context = context;
+        _environment = environment;
+    }
+
+    [BindProperty]
+    public Recipe Recipe { get; set; }
+
+    [BindProperty]
+    public IFormFile? ImageFile { get; set; }
+
+    public SelectList Categories { get; set; }
+    public List<string> DifficultyLevels = new() { "лесна", "средна", "трудна" };
+
+    public async Task OnGetAsync()
+    {
+        Categories = new SelectList(await _context.Categories.ToListAsync(), "Id", "Name");
+    }
+
+    public async Task<IActionResult> OnPostAsync()
+    {
+        if (!ModelState.IsValid)
+        {
+            Categories = new SelectList(await _context.Categories.ToListAsync(), "Id", "Name");
+            return Page();
+        }
+
+        // Обработка на снимка
+        if (ImageFile != null)
+        {
+            var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".webp" };
+            var extension = Path.GetExtension(ImageFile.FileName).ToLower();
+
+            if (!allowedExtensions.Contains(extension))
+            {
+                ModelState.AddModelError("ImageFile", "Позволени формати: jpg, jpeg, png, webp");
+                Categories = new SelectList(await _context.Categories.ToListAsync(), "Id", "Name");
+                return Page();
+            }
+
+            var fileName = Guid.NewGuid() + extension;
+            var filePath = Path.Combine(_environment.WebRootPath, "uploads", fileName);
+            
+            using (var stream = new FileStream(filePath, FileMode.Create))
+            {
+                await ImageFile.CopyToAsync(stream);
+            }
+            
+            Recipe.ImagePath = "/uploads/" + fileName;
+        }
+        else
+        {
+            Recipe.ImagePath = "/uploads/default.jpg"; // Снимка по подразбиране
+        }
+
+        Recipe.CreatedAt = DateTime.Now;
+        _context.Recipes.Add(Recipe);
+        await _context.SaveChangesAsync();
+
+        return RedirectToPage("./Index");
+    }
+}
+
+public async Task OnGetAsync(string? search, int? categoryId, string? difficulty, string? sortBy)
+{
+    var query = _context.Recipes.Include(r => r.Category).AsQueryable();
+
+    // Търсене
+    if (!string.IsNullOrEmpty(search))
+    {
+        query = query.Where(r => 
+            r.Title.Contains(search) || 
+            r.Description.Contains(search) ||
+            r.Ingredients.Contains(search) ||
+            r.AuthorName.Contains(search));
+    }
+
+    // Филтриране по категория
+    if (categoryId.HasValue)
+        query = query.Where(r => r.CategoryId == categoryId);
+
+    // Филтриране по трудност
+    if (!string.IsNullOrEmpty(difficulty))
+        query = query.Where(r => r.Difficulty == difficulty);
+
+    // Сортиране
+    query = sortBy switch
+    {
+        "oldest" => query.OrderBy(r => r.CreatedAt),
+        "name" => query.OrderBy(r => r.Title),
+        "time" => query.OrderBy(r => r.PreparationTime),
+        _ => query.OrderByDescending(r => r.CreatedAt) // По подразбиране: най-нови
+    };
+
+    Recipes = await query.ToListAsync();
+}
+
