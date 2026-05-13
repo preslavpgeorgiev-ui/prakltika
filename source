@@ -1,0 +1,55 @@
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+
+public class Recipe
+{
+    public int Id { get; set; }
+
+    [Required(ErrorMessage = "Името е задължително")]
+    [StringLength(100, MinimumLength = 3, ErrorMessage = "Името трябва да е между 3 и 100 символа")]
+    [Display(Name = "Име на рецептата")]
+    public string Title { get; set; }
+
+    [Required(ErrorMessage = "Описанието е задължително")]
+    [Display(Name = "Кратко описание")]
+    public string Description { get; set; }
+
+    [Required(ErrorMessage = "Съставките са задължителни")]
+    [Display(Name = "Съставки")]
+    public string Ingredients { get; set; }
+
+    [Required(ErrorMessage = "Инструкциите са задължителни")]
+    [Display(Name = "Начин на приготвяне")]
+    public string Instructions { get; set; }
+
+    [Required]
+    [Range(1, 1440, ErrorMessage = "Времето трябва да е между 1 и 1440 минути")]
+    [Display(Name = "Време за приготвяне (мин)")]
+    public int PreparationTime { get; set; }
+
+    [Required]
+    [Range(1, 100, ErrorMessage = "Порциите трябва да са между 1 и 100")]
+    [Display(Name = "Брой порции")]
+    public int Servings { get; set; }
+
+    [Required]
+    [Display(Name = "Ниво на трудност")]
+    public string Difficulty { get; set; } // "лесна", "средна", "трудна"
+
+    [Display(Name = "Снимка")]
+    public string? ImagePath { get; set; }
+
+    [Required(ErrorMessage = "Авторът е задължителен")]
+    [Display(Name = "Автор")]
+    public string AuthorName { get; set; }
+
+    [Display(Name = "Дата на добавяне")]
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+
+    [Required(ErrorMessage = "Категорията е задължителна")]
+    [Display(Name = "Категория")]
+    public int CategoryId { get; set; }
+
+    [ForeignKey("CategoryId")]
+    public Category? Category { get; set; }
+}
